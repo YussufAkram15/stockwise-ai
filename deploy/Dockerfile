@@ -5,11 +5,17 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# 1. Libraries first (this layer is cached when only the code changes)
+# 1. Debian security fixes released after the base image was built
+#    (the ECR scan of image 77d957f found HIGH findings in openssl 3.5.9; Debian has 3.5.10)
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/*
+
+# 2. Libraries (this layer is cached when only the code changes)
 COPY deploy/requirements-app.txt .
 RUN pip install --no-cache-dir -r requirements-app.txt
 
-# 2. The dashboard code and its result files (dashboard.py reads ROOT / "reports")
+# 3. The dashboard code and its result files (dashboard.py reads ROOT / "reports")
 COPY app/ app/
 COPY deploy/data/ reports/
 
