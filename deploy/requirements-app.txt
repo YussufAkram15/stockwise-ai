@@ -5,3 +5,8 @@ altair==6.3.0
 pandas==3.1.1
 numpy==2.5.4
 pyarrow==26.0.1
+# Streamlit's web server parts, pinned so every build gets the same versions
+# (the same ones the tested EC2 build installed on 2026-12-03).
+uvicorn==0.55.0
+starlette==1.10.0
+websockets==17.4
