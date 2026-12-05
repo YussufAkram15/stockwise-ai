@@ -1,8 +1,86 @@
 # StockWise AI — Retail Demand Forecasting
 
-StockWise AI predicts **how many units each supermarket store will sell of each product family, for each of the next 16 days**. It uses four and a half years of real daily sales from a supermarket chain in Ecuador, together with promotions, holidays, oil prices and store information.
+**StockWise AI forecasts how many units each supermarket store will sell of each product family over the next 16 days, turns that forecast into reorder advice, and shows it in a dashboard that runs on AWS.**
 
-This is the DEPI AWS Machine Learning capstone of a five-person team. This README is written so that **someone who has never seen the project** can understand what it does, why it is built this way, and run it on their own computer.
+It is built on four and a half years of real daily sales (3 million rows) from Corporación Favorita, a supermarket chain in Ecuador, together with promotions, holidays, oil prices and store information.
+
+> **Live dashboard:** **https://d3o5w8d44jwseg.cloudfront.net** (HTTPS, no install, works on a phone)
+>
+> DEPI — Digital Egypt Pioneers Initiative · **AWS Machine Learning track** · capstone project, October – December 2026
+>
+> Team: **Yussuf Akram** (team leader) · Hazem Hussein · Zenab Yasser · Adham Ibrahim · Sara Mahmoud
+
+![StockWise AI infographic](docs/final/StockWise_AI_Infographic.png)
+
+---
+
+## At a glance
+
+| | |
+|---|---|
+| **Question** | How many units will each of 54 stores sell of each of 33 product families on each of the next 16 days? (1,782 series) |
+| **Best model** | Random Forest, chosen out of 5 models on the validation month |
+| **Accuracy on 16 unseen days** | **WAPE 15.87%** — 20% less error than the naive baseline (19.85%) |
+| **Accuracy on validation** | WAPE 12.75% vs 17.50% baseline (27% less error) |
+| **No cheating** | Only information known 16 days ahead is used; an automated check proves **0 leaking features** |
+| **From forecast to decision** | Reorder advice for every store × family: 348 REORDER · 735 OK · 699 OVERSTOCK |
+| **Dashboard** | Streamlit, 4 pages: Overview, Forecast, Reorder table, Model accuracy |
+| **Cloud** | Docker image in Amazon ECR, running on Amazon ECS Fargate behind an internal load balancer, HTTPS through Amazon CloudFront |
+| **Run it yourself** | One command after installation: `python src/run_pipeline.py` |
+
+*WAPE = total absolute error ÷ total units sold. 15.87% means the total error is about 16 units for every 100 sold.*
+
+### What was delivered
+
+| DEPI requirement | Where to find it |
+|---|---|
+| Level 1 — forecasting model, compared against a baseline | [`src/`](src/), sections [4](#4-how-the-project-works-step-by-step) and [6](#6-results) |
+| Level 2 — inventory optimisation (safety stock, reorder point) | [`src/inventory.py`](src/inventory.py), section [4.8](#48-level-2-from-forecast-to-reorder-advice--srcforecast_best_modelpy-srcinventorypy) |
+| Level 3 — dashboard | [`app/dashboard.py`](app/dashboard.py), live at the link above |
+| Level 4 — cloud deployment on AWS | [`deploy/`](deploy/), section [15](#15-deploy-on-aws-level-4) |
+| Experiment tracking | MLflow: every model run is logged with the same scores |
+| Testing | 24 / 24 test cases passed, 19 bugs logged and fixed ([Implementation & Testing](docs/final/StockWise_AI_Implementation_and_Testing.pdf)) |
+| Project planning and management | [Project Planning & Management](docs/final/StockWise_AI_Project_Planning_and_Management.pdf) |
+| Literature review | [Literature Review](docs/final/StockWise_AI_Literature_Review.pdf) |
+| Requirements | [Requirements Gathering](docs/final/StockWise_AI_Requirements_Gathering.pdf) |
+| System analysis and design | [System Analysis & Design](docs/final/StockWise_AI_System_Analysis_and_Design.pdf) |
+| Final report and user manual | [Final Report & User Manual](docs/final/StockWise_AI_Final_Report_and_User_Manual.pdf) |
+| Infographic | [StockWise_AI_Infographic.png](docs/final/StockWise_AI_Infographic.png) |
+
+### The dashboard
+
+![Dashboard: Overview page](docs/images/dashboard_overview.png)
+
+<details>
+<summary>Forecast page (click to open)</summary>
+
+![Dashboard: Forecast page](docs/images/dashboard_forecast.png)
+
+</details>
+
+### How it fits together
+
+The model runs **offline** (batch): one command cleans the data, builds the features, trains and compares the models, and writes result files. The dashboard only **reads** those results, so the cloud part needs no model and no raw data.
+
+![Architecture](docs/images/architecture.svg)
+
+### Run it yourself
+
+```bash
+git clone https://github.com/YussufAkram15/stockwise-ai.git && cd stockwise-ai
+python3 -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+# put the Kaggle CSV files in data/raw/ (section 8, step 4), then:
+python src/run_pipeline.py          # clean → features → leakage check → models → comparison
+python src/test_best_model.py       # the one-time test score
+python src/forecast_best_model.py   # 16-day forecast
+python src/inventory.py             # reorder advice
+streamlit run app/dashboard.py      # opens http://localhost:8501
+```
+
+The dashboard alone, without the data: `docker build -f deploy/Dockerfile -t stockwise-dashboard .` then `docker run -p 8501:8501 stockwise-dashboard` (the image already holds the result files).
+
+This README is written so that **someone who has never seen the project** can understand what it does, why it is built this way, and run it on their own computer.
 
 ---
 
@@ -13,7 +91,7 @@ This is the DEPI AWS Machine Learning capstone of a five-person team. This READM
 3. [Words you need to know](#3-words-you-need-to-know)
 4. [How the project works, step by step](#4-how-the-project-works-step-by-step)
 5. [The rules the whole team follows](#5-the-rules-the-whole-team-follows)
-6. [Results so far](#6-results-so-far)
+6. [Results](#6-results)
 7. [Project structure](#7-project-structure)
 8. [Installation](#8-installation)
 9. [How to run the project](#9-how-to-run-the-project)
@@ -318,7 +396,7 @@ Why a random split is wrong here: shuffling would put future days (e.g. 10 July)
 
 ---
 
-## 6. Results so far
+## 6. Results
 
 **The number to beat — naive lag 21:**
 
@@ -369,7 +447,7 @@ stockwise-ai/
 ├── data/
 │   ├── raw/                  ← you put the Kaggle CSV files here (not in Git)
 │   └── processed/            ← created by the scripts (not in Git)
-├── docs/                     ← project documents: version_1 (31 Oct: proposal, planning, literature review, requirements) and final (27 Nov: all 6 documents + infographic)
+├── docs/                     ← final/ (the 6 final documents + infographic), images/ (README pictures), version_1/ (first versions, 31 Oct)
 ├── models/                   ← saved trained models, created by train_models.py (not in Git)
 ├── notebooks/
 │   └── 02_naive_baseline_yussuf.ipynb
@@ -406,7 +484,7 @@ stockwise-ai/
 │   └── inventory.py          ← Level 2: reorder advice per store × family
 ├── app/
 │   └── dashboard.py          ← Level 3: the dashboard (streamlit run app/dashboard.py)
-├── deploy/                   ← Level 4: Dockerfile, AWS boot script, copy of the dashboard's 6 result files
+├── deploy/                   ← Level 4: Dockerfile, copy of the dashboard's 6 result files, refresh script, EC2 boot script (backup)
 ├── requirements.txt          ← exact library versions
 └── README.md
 ```
@@ -617,13 +695,13 @@ Generated data and models are **not** committed: anyone can re-create them by ru
 
 | Member | Part | Model |
 |---|---|---|
-| Yussuf (team leader) | Leads the team; naive baseline; reviews the team's code (every pull request into `main`); integration of the final pipeline and test score; Level 2 (with Hazem) and Level 3 dashboard; Level 4 AWS deployment (with Adham); project documentation | Naive lag 21 |
-| Hazem | Exploratory data analysis (EDA); Level 2 (with Yussuf) | Linear Regression |
-| Zenab | Data cleaning, README | Polynomial Regression |
-| Adham | Feature engineering; Level 4 deployment (Docker health check, with Yussuf) | Random Forest |
-| Sara | Split, scores, MLflow, model comparison, error analysis | XGBoost |
+| Yussuf Akram (team leader) | Leads the team; naive baseline; reviews the team's code (every pull request into `main`); integration of the final pipeline and test score; Level 2 (with Hazem) and Level 3 dashboard; Level 4 AWS deployment (with Adham); project documentation | Naive lag 21 |
+| Hazem Hussein | Exploratory data analysis (EDA); Level 2 (with Yussuf) | Linear Regression |
+| Zenab Yasser | Data cleaning, README | Polynomial Regression |
+| Adham Ibrahim | Feature engineering; Level 4 deployment (Docker health check, with Yussuf) | Random Forest |
+| Sara Mahmoud | Split, scores, MLflow, model comparison, error analysis | XGBoost |
 
-**Status (27 November 2026): the project is finished.** The final presentation is on 4 December 2026.
+**Status (5 December 2026): the project is finished and the dashboard is live on AWS.** The final presentation is on 5 December 2026.
 
 | Step | Owner | Status |
 |---|---|---|
@@ -641,8 +719,8 @@ Generated data and models are **not** committed: anyone can re-create them by ru
 | Final test score of the best model | Yussuf | ✅ Done — Random Forest, test WAPE 15.87% (baseline 19.85%), `src/test_best_model.py` |
 | Level 2 — reorder advice | Yussuf, Hazem | ✅ Done — `src/forecast_best_model.py`, `src/inventory.py` (stock simulated) |
 | Level 3 — dashboard | Yussuf | ✅ Done — `app/dashboard.py` |
-| Level 4 — deployment (Docker on AWS EC2) | Yussuf, Adham | ✅ Done — tested on EC2 (Frankfurt) on 2026-11-27, see section 15 |
-| Code review of every pull request | Yussuf | ✅ Done — every pull request into the protected `main` (13 by 27 Nov) |
+| Level 4 — deployment (Docker on AWS: EC2, then ECS Fargate + CloudFront HTTPS) | Yussuf, Adham | ✅ Done — EC2 test 2026-11-27; live on ECS Fargate behind CloudFront since 2026-12-05, see section 15 |
+| Code review of every pull request | Yussuf | ✅ Done — every pull request into the protected `main` (18 by 5 Dec) |
 | Documentation (final, version 3.0) and infographic | Yussuf (all contribute) | ✅ Done — `docs/final/` |
 
 ---
@@ -652,7 +730,7 @@ Generated data and models are **not** committed: anyone can re-create them by ru
 **Still to do:**
 
 - The best model is trained on data up to 2017-06-30; for the real 16-day forecast it could be retrained on all data up to 2017-08-15.
-- Level 4 for production: push the image to Amazon ECR and run it on ECS Fargate (HTTPS, no server to manage).
+- Deploy automatically: a GitHub Actions workflow that builds the image on every merge to `main` and updates the ECS service, with short-lived OIDC credentials instead of stored keys (today this is done by hand from CloudShell, section 15).
 
 **Limitations:**
 
@@ -678,61 +756,59 @@ Generated data and models are **not** committed: anyone can re-create them by ru
 | Jupyter | The baseline notebook |
 | Git and GitHub | Version control and team review |
 | Streamlit, Altair | The dashboard and its charts |
-| Docker, AWS EC2 | Deployment (Level 4) |
+| Docker, AWS (ECR, ECS Fargate, load balancer, CloudFront; first test on EC2) | Deployment (Level 4) |
 
 ---
 
 ## 15. Deploy on AWS (Level 4)
 
-**What goes online:** only the dashboard. The model runs offline on our laptops (batch). The dashboard reads 6 result files (1.4 MB), so the server needs no model, no raw data and no training libraries.
+**Live link:** **https://d3o5w8d44jwseg.cloudfront.net** (built by hand in the AWS console on 4–5 Dec 2026, region Europe (Frankfurt) `eu-central-1`).
 
-**How it works:**
+**What goes online:** only the dashboard. The model runs offline on our laptops (batch). The dashboard reads 6 result files (1.4 MB), so the cloud part needs no model, no raw data and no training libraries.
 
-1. `deploy/data/` holds a copy of the 6 files the dashboard reads (`reports/*.parquet` is not in Git, so the server could not get them otherwise).
-2. `deploy/Dockerfile` builds a small image: Python 3.12 + Streamlit + the dashboard + those 6 files.
-3. `deploy/ec2-user-data.sh` runs by itself when an EC2 server starts: it installs Docker and Git, clones this repository (`main`), builds the image and starts it on port 8501.
-4. A **security group** opens only port 8501 to the internet.
+![Deployment on AWS](docs/images/deployment.svg)
 
 ```text
-GitHub (main) ──git clone──▶ EC2 t3.micro ──docker build──▶ container :8501 ──▶ http://<public-ip>:8501
+Visitor ──HTTPS──▶ CloudFront (*.cloudfront.net) ──VPC origin (private)──▶ internal load balancer :80
+        ──▶ target group (:8501, /_stcore/health) ──▶ ECS Fargate task (Streamlit) ◀── image from Amazon ECR
 ```
 
-**Cost:** a `t3.micro` server + public IP + 8 GB disk is about $0.02 per hour, **under $1 per day of use**. We start it only for testing and for the demo, then terminate it ($0 when nothing runs).
+| Part | Name | Settings |
+|---|---|---|
+| Image | `deploy/Dockerfile` | Python 3.12-slim + Streamlit + the dashboard + the 6 files; Debian security fixes at build; health check every 30 s; Streamlit ping every 20 s (keeps the live connection open through CloudFront) |
+| Registry | ECR `stockwise-dashboard` | private, tag = git commit ID (cannot be overwritten), keeps the last 10 images, scan on push |
+| Network | subnets `stockwise-private-a/b` | `172.31.128.0/20` and `172.31.144.0/20`, route table with no internet route |
+| Firewalls | `stockwise-alb-sg`, `stockwise-task-sg` | load balancer: port 80 only from CloudFront (prefix list `com.amazonaws.global.cloudfront.origin-facing`); task: port 8501 only from the load balancer |
+| Load balancer | `stockwise-alb` + `stockwise-tg` | internal, listener HTTP 80 → target group (IP, 8501, `/_stcore/health`, healthy after 2 checks, deregistration delay 30 s) |
+| Logs and role | `/ecs/stockwise-dashboard`, `stockwise-ecs-execution-role` | logs kept 7 days; the role only lets ECS pull the image and write logs |
+| ECS | cluster `stockwise`, task definition `stockwise-dashboard`, service `stockwise-dashboard` | Fargate, 0.5 vCPU / 1 GB, 1 task, rolling update 100 % / 200 %, circuit breaker + rollback; task in the default public subnets with a public IP (only to reach ECR and CloudWatch) |
+| HTTPS | CloudFront `stockwise-dashboard` + VPC origin `stockwise-alb` | pay-as-you-go (the flat-rate Free/Pro plans do not include private origins), no WAF, redirect HTTP to HTTPS, all HTTP methods, cache policy *CachingDisabled*, origin request policy *AllViewer*, origin HTTP/1.1, response timeout 60 s |
 
-### One-time setup (AWS console)
+**Cost:** about **$1.46 per day** while it runs (load balancer ≈ $0.65, Fargate ≈ $0.68, the task's public IPv4 ≈ $0.12). CloudFront stays inside its free tier. A $5 monthly budget sends an e-mail alert. Everything is deleted after the course.
 
-1. **Billing alert:** Billing → Budgets → create a monthly budget of **$5** with an e-mail alert. Work as an IAM user, not the root user.
-2. **Region:** Europe (Frankfurt) `eu-central-1`.
-3. **Security group** (EC2 → Security Groups → Create) named `stockwise-sg`: inbound rule *Custom TCP*, port **8501**, source `0.0.0.0/0`. No SSH rule is needed (see the troubleshooting step below if something goes wrong).
-4. **Launch template** (EC2 → Launch Templates → Create) named `stockwise-dashboard`:
-   - AMI: **Amazon Linux 2023**, instance type **t3.micro**, storage **8 GB gp3**
-   - Network settings: Subnet = *Don't include in launch template*; Firewall → *Select existing security group* → `stockwise-sg`.
-     Do **not** add a network interface under *Advanced network configuration*: the default network already gives the server a public IP, and setting the security group in two places makes the launch fail.
-   - Advanced details → **User data**: paste the whole content of `deploy/ec2-user-data.sh`
+**Tests (5 Dec 2026):** `/_stcore/health` → 200 `ok`; `/` → 200; `http://` → 301 to `https://`; WebSocket `/_stcore/stream` → 101; the load balancer's name resolves to private IPs and does not answer from the internet; a task stopped on purpose was replaced by ECS and the site was back after about 35 s.
 
-### Start, check, stop
+### Deploy a new version (by hand, until GitHub Actions is set up)
 
-1. EC2 → Launch Templates → `stockwise-dashboard` → **Launch instance from template**.
-2. Wait about **5 minutes** (the server installs Docker and builds the image).
-3. Copy the instance's **Public IPv4 address** and open `http://<public-ip>:8501` (http, not https).
-4. When finished: EC2 → Instances → select it → **Instance state → Terminate**. Check that no instance is left running.
-
-If the page does not open after 10 minutes:
-
-1. Check that the instance has a **Public IPv4 address** and that you typed `http://` (not `https://`) and `:8501`.
-2. EC2 → Instances → select it → **Actions → Monitor and troubleshoot → Get system log**. The end of the log shows the boot script's steps (Docker install, `git clone`, `docker build`) and the first error, if any.
-3. Still unclear: in `stockwise-sg` add an inbound rule *SSH*, port 22, source = the prefix list `com.amazonaws.eu-central-1.ec2-instance-connect` (AWS's own Instance Connect addresses; no key pair needed). Then select the instance → **Connect → EC2 Instance Connect** and run `sudo tail -50 /var/log/cloud-init-output.log` and `sudo docker ps`. Remove the rule afterwards.
-
-### Update the results
-
-After re-running the pipeline (`src/run_pipeline.py` → `src/forecast_best_model.py` → `src/inventory.py`):
+After re-running the pipeline (`src/run_pipeline.py` → `src/forecast_best_model.py` → `src/inventory.py`), run `bash deploy/refresh_data.sh`, commit `deploy/data/` and merge to `main`. Then in **AWS CloudShell** (Frankfurt):
 
 ```bash
-bash deploy/refresh_data.sh
+git clone https://github.com/YussufAkram15/stockwise-ai.git && cd stockwise-ai
+TAG=$(git rev-parse --short HEAD)
+REPO=<account-id>.dkr.ecr.eu-central-1.amazonaws.com/stockwise-dashboard
+aws ecr get-login-password --region eu-central-1 | docker login --username AWS --password-stdin ${REPO%%/*}
+docker build --pull -f deploy/Dockerfile -t $REPO:$TAG .
+docker push $REPO:$TAG
 ```
 
-Commit `deploy/data/`, merge to `main`, then launch a new server from the template. It always builds from the latest `main`.
+Then: ECS → Task definitions → `stockwise-dashboard` → **Create new revision** with the new image tag → Clusters → `stockwise` → service `stockwise-dashboard` → **Update** → latest revision. ECS starts the new task, waits until it is healthy, and only then stops the old one; if the new version keeps failing, it rolls back by itself.
 
-### Next step for production
+If the link does not open: ECS → `stockwise` → service → **Tasks** (is 1 task *Running* and *Healthy*?), EC2 → Target groups → `stockwise-tg` → **Targets** (is the target *healthy*?), and CloudWatch → Log groups → `/ecs/stockwise-dashboard` for the app's own messages.
 
-Push the image to **Amazon ECR** and run it on **ECS Fargate** behind a load balancer with HTTPS: no server to manage, and it restarts by itself.
+### First deployment and backup: one EC2 server (27 Nov 2026)
+
+Before ECS, the same image ran on one EC2 `t3.micro` (Amazon Linux 2023) started from the launch template `stockwise-dashboard`, whose user data (`deploy/ec2-user-data.sh`) installs Docker and Git, clones `main`, builds the image and starts it on port 8501 (security group `stockwise-sg`: only TCP 8501). Launch it from EC2 → Launch Templates → **Launch instance from template**, wait about 5 minutes, open `http://<public-ip>:8501`, and **Terminate** it afterwards (about $0.02 per hour). It has no fixed link, no HTTPS and no automatic restart, which is why it was replaced; it is kept only as a demo backup.
+
+### Next step
+
+A GitHub Actions workflow that builds the image once per merge to `main`, pushes it to ECR and updates the service, using short-lived OIDC credentials (no stored AWS keys).
