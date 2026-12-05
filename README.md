@@ -38,7 +38,7 @@ It is built on four and a half years of real daily sales (3 million rows) from C
 | Level 2 — inventory optimisation (safety stock, reorder point) | [`src/inventory.py`](src/inventory.py), section [4.8](#48-level-2-from-forecast-to-reorder-advice--srcforecast_best_modelpy-srcinventorypy) |
 | Level 3 — dashboard | [`app/dashboard.py`](app/dashboard.py), live at the link above |
 | Level 4 — cloud deployment on AWS | [`deploy/`](deploy/), section [15](#15-deploy-on-aws-level-4) |
-| Experiment tracking | MLflow: every model run is logged with the same scores |
+| Experiment tracking | MLflow: every model run is logged with the same scores; exported run list in [`reports/mlflow_runs.csv`](reports/mlflow_runs.csv) |
 | Testing | 24 / 24 test cases passed, 19 bugs logged and fixed ([Implementation & Testing](docs/final/StockWise_AI_Implementation_and_Testing.pdf)) |
 | Project planning and management | [Project Planning & Management](docs/final/StockWise_AI_Project_Planning_and_Management.pdf) |
 | Literature review | [Literature Review](docs/final/StockWise_AI_Literature_Review.pdf) |
@@ -72,7 +72,7 @@ python3 -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scrip
 pip install -r requirements.txt
 # put the Kaggle CSV files in data/raw/ (section 8, step 4), then:
 python src/run_pipeline.py          # clean → features → leakage check → models → comparison
-python src/test_best_model.py       # the one-time test score
+python src/test_best_model.py --force   # test score (the committed result is the official one-time run)
 python src/forecast_best_model.py   # 16-day forecast
 python src/inventory.py             # reorder advice
 streamlit run app/dashboard.py      # opens http://localhost:8501
@@ -148,7 +148,7 @@ Example of one real row we try to predict:
 | `stores.csv` | City, state, store type (A–E), cluster of each store | ✅ Joined to every row |
 | `oil.csv` | Daily oil price (Ecuador's economy depends on oil) | ✅ Joined, with gaps filled |
 | `holidays_events.csv` | National, regional and local holidays and events | ✅ Turned into 0/1 flags |
-| `test.csv` | The 16 future days Kaggle asks for (no sales) | Optional (features for a Kaggle submission) |
+| `test.csv` | The 16 future days Kaggle asks for (no sales) | ✅ Needed for the 16-day forecast (Level 2) |
 | `transactions.csv` | Number of customers per store per day | ❌ **Never used** — on a day we forecast, the number of customers is not known yet, so using it would be *leakage* (see below) |
 | `sample_submission.csv` | Kaggle answer format | Not used |
 
@@ -390,7 +390,7 @@ A Streamlit web page that only **reads** the files above (no training, no raw da
 | Rolling means | 7 and 28 days, shifted by 16 days, per store and family |
 | No leakage | Nothing newer than 16 days before the forecast day; `transactions.csv` never used; QC flags never used as features |
 | MLflow | Every model run is logged: `sqlite:///mlflow.db`, experiment `stockwise-ai`, metrics named `val_mae`, `val_rmse`, `val_wape` (`test_…` for the final test score) |
-| GitHub | One branch per person; changes reach `main` only through a reviewed Pull Request |
+| GitHub | One branch per person; changes reach `main` only through a Pull Request |
 
 Why a random split is wrong here: shuffling would put future days (e.g. 10 July) into training while the model is scored on earlier days (5 July). The model would learn from the future, which can never happen in real life.
 
@@ -555,7 +555,7 @@ data/raw/transactions.csv
 data/raw/sample_submission.csv
 ```
 
-The cleaning needs at least `train.csv`, `stores.csv`, `oil.csv` and `holidays_events.csv`; `test.csv` is optional.
+The cleaning needs at least `train.csv`, `stores.csv`, `oil.csv` and `holidays_events.csv`; `test.csv` is needed for the 16-day forecast (Level 2).
 
 ---
 
@@ -624,7 +624,7 @@ Options for `train_models.py`: `--models lr rf xgb` trains only some models (lr 
 python src/test_best_model.py
 ```
 
-It retrains the best model on training + validation and scores the test period once. It refuses to run a second time (the test period must be looked at only once); use `--force` only if the model or the data changed.
+It retrains the best model on training + validation and scores the test period once. It refuses to run a second time (the test period must be looked at only once); use `--force` only if the model or the data changed. On a fresh clone the official result (`reports/test_result.json`) is already in the repository, so the script stops unless you add `--force`.
 
 **Step 7b — Level 2, the reorder advice** (after the models are trained):
 
@@ -659,8 +659,8 @@ Open the link it prints (usually <http://127.0.0.1:5000>). `mlflow.db` is create
 | 2 | `data/processed/train_clean.parquet` | Cleaned data: 3,000,888 rows × 25 columns (not in Git) |
 | 2 | `data/processed/test_clean.parquet` | The Kaggle test period, enriched the same way (not in Git) |
 | 2 | `reports/cleaning_report.md` | Every cleaning decision and a dictionary of all 25 columns |
-| 3 | `reports/validation_report.txt` | All PASS / WARN / FAIL checks |
-| 4 | `reports/eda/*.png`, `reports/eda/eda_notes.md` | 9 charts and the findings |
+| 2 | `reports/validation_report.txt` | All PASS / WARN / FAIL checks |
+| 3 | `reports/eda/*.png`, `reports/eda/eda_notes.md` | 9 charts and the findings |
 | 4 (baseline) | `reports/naive_baseline_metrics.csv`, `reports/figures/naive_baseline_actual_vs_predicted.png` | The number to beat |
 | 5 | `data/processed/train_features.parquet`, `reports/feature_report.md` | The feature table and its summary |
 | 6 | `reports/leakage_report.txt` | The leakage proof: PASS / FAIL per feature |
@@ -695,7 +695,7 @@ Generated data and models are **not** committed: anyone can re-create them by ru
 
 | Member | Part | Model |
 |---|---|---|
-| Yussuf Akram (team leader) | Leads the team; naive baseline; reviews the team's code (every pull request into `main`); integration of the final pipeline and test score; Level 2 (with Hazem) and Level 3 dashboard; Level 4 AWS deployment (with Adham); project documentation | Naive lag 21 |
+| Yussuf Akram (team leader) | Leads the team; naive baseline; reviews the team members' code before it reaches `main`; integration of the final pipeline and test score; Level 2 (with Hazem) and Level 3 dashboard; Level 4 AWS deployment (with Adham); project documentation | Naive lag 21 |
 | Hazem Hussein | Exploratory data analysis (EDA, with Zenab); Level 2 (with Yussuf) | Linear Regression |
 | Zenab Yasser | Data cleaning; exploratory data analysis (EDA, with Hazem); README | Polynomial Regression |
 | Adham Ibrahim | Feature engineering; Level 4 deployment (Docker health check, with Yussuf) | Random Forest |
@@ -720,7 +720,7 @@ Generated data and models are **not** committed: anyone can re-create them by ru
 | Level 2 — reorder advice | Yussuf, Hazem | ✅ Done — `src/forecast_best_model.py`, `src/inventory.py` (stock simulated) |
 | Level 3 — dashboard | Yussuf | ✅ Done — `app/dashboard.py` |
 | Level 4 — deployment (Docker on AWS: EC2, then ECS Fargate + CloudFront HTTPS) | Yussuf, Adham | ✅ Done — EC2 test 2026-11-27; live on ECS Fargate behind CloudFront since 2026-12-05, see section 15 |
-| Code review of every pull request | Yussuf | ✅ Done — every pull request into the protected `main` (18 by 5 Dec) |
+| Code review of the team's work | Yussuf | ✅ Done — every change reached the protected `main` through a pull request (20 by 5 Dec) |
 | Documentation (final, version 3.0) and infographic | Yussuf (all contribute) | ✅ Done — `docs/final/` |
 
 ---
@@ -784,7 +784,7 @@ Visitor ──HTTPS──▶ CloudFront (*.cloudfront.net) ──VPC origin (pri
 | ECS | cluster `stockwise`, task definition `stockwise-dashboard`, service `stockwise-dashboard` | Fargate, 0.5 vCPU / 1 GB, 1 task, rolling update 100 % / 200 %, circuit breaker + rollback; task in the default public subnets with a public IP (only to reach ECR and CloudWatch) |
 | HTTPS | CloudFront `stockwise-dashboard` + VPC origin `stockwise-alb` | pay-as-you-go (the flat-rate Free/Pro plans do not include private origins), no WAF, redirect HTTP to HTTPS, all HTTP methods, cache policy *CachingDisabled*, origin request policy *AllViewer*, origin HTTP/1.1, response timeout 60 s |
 
-**Cost:** about **$1.46 per day** while it runs (load balancer ≈ $0.65, Fargate ≈ $0.68, the task's public IPv4 ≈ $0.12). CloudFront stays inside its free tier. A $5 monthly budget sends an e-mail alert. Everything is deleted after the course.
+**Cost:** about **$1.45 per day** while it runs (load balancer ≈ $0.65, Fargate ≈ $0.68, the task's public IPv4 ≈ $0.12). CloudFront stays inside its free tier. A $5 monthly budget sends an e-mail alert. Everything is deleted after the course.
 
 **Tests (5 Dec 2026):** `/_stcore/health` → 200 `ok`; `/` → 200; `http://` → 301 to `https://`; WebSocket `/_stcore/stream` → 101; the load balancer's name resolves to private IPs and does not answer from the internet; a task stopped on purpose was replaced by ECS and the site was back after about 35 s.
 
