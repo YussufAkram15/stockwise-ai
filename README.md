@@ -696,8 +696,8 @@ Generated data and models are **not** committed: anyone can re-create them by ru
 | Member | Part | Model |
 |---|---|---|
 | Yussuf Akram (team leader) | Leads the team; naive baseline; reviews the team's code (every pull request into `main`); integration of the final pipeline and test score; Level 2 (with Hazem) and Level 3 dashboard; Level 4 AWS deployment (with Adham); project documentation | Naive lag 21 |
-| Hazem Hussein | Exploratory data analysis (EDA); Level 2 (with Yussuf) | Linear Regression |
-| Zenab Yasser | Data cleaning, README | Polynomial Regression |
+| Hazem Hussein | Exploratory data analysis (EDA, with Zenab); Level 2 (with Yussuf) | Linear Regression |
+| Zenab Yasser | Data cleaning; exploratory data analysis (EDA, with Hazem); README | Polynomial Regression |
 | Adham Ibrahim | Feature engineering; Level 4 deployment (Docker health check, with Yussuf) | Random Forest |
 | Sara Mahmoud | Split, scores, MLflow, model comparison, error analysis | XGBoost |
 
@@ -706,7 +706,7 @@ Generated data and models are **not** committed: anyone can re-create them by ru
 | Step | Owner | Status |
 |---|---|---|
 | Inspection, cleaning, validation | Zenab | ✅ Done |
-| EDA charts and notes | Hazem | ✅ Done — `src/eda.py`, 9 charts and notes in `reports/eda/` |
+| EDA charts and notes | Hazem, Zenab | ✅ Done — `src/eda.py`, 9 charts and notes in `reports/eda/` |
 | Naive baseline | Yussuf | ✅ Done, logged in MLflow as `naive_lag21` |
 | Suspected data errors (`qc_sales_suspect`, `sales_capped`) | Zenab | ✅ Done |
 | Feature engineering | Adham, Zenab | ✅ Done (lags 16/21/28, rolling 7/28 shifted by 16, holiday distance) |
